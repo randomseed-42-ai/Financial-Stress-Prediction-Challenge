@@ -12,7 +12,8 @@ Read these before starting work:
 - Conda env: **`Zindi-Financial-Stress`**
 - Run code with `conda run -n Zindi-Financial-Stress python ...`, or activate it with `conda activate Zindi-Financial-Stress`.
 - Never install packages into the system Python or the conda `base` env.
-- Pin every package added to the env in `requirements.txt`. Ask before adding a new dependency.
+- Python 3.11, with packages from conda-forge. Versions are pinned in `requirements.txt` (top-level packages) and `environment.yml` (full export from `conda env export --no-builds`).
+- Ask before adding a new dependency. When one is added, pin it in `requirements.txt` and re-export `environment.yml`.
 
 ## Working style: iterative, user approves decisions
 

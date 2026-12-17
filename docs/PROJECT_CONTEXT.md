@@ -112,4 +112,4 @@ The detailed phased plan (EDA, validation, features, models, ensembling, reprodu
 - [ ] Find the challenge close date and add it here
 - [ ] Add the links to Zindi's articles on documentation and on passing code review (section 2.3)
 - [x] Set up the project `CLAUDE.md`
-- [ ] Create the conda env `Zindi-Financial-Stress`
+- [x] Create the conda env `Zindi-Financial-Stress` (Python 3.11; see `requirements.txt` / `environment.yml`)
