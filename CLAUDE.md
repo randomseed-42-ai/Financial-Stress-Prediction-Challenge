@@ -1,0 +1,70 @@
+# CLAUDE.md
+
+Zindi challenge: predict the probability that a mobile money customer has **liquidity stress in the next 30 days** (`liquidity_stress_next_30d`), using 6 months of transaction history. Part of an MBA Advanced AI/ML course.
+
+Read these before starting work:
+- [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): problem, competition rules, submission format
+- [docs/DATA.md](docs/DATA.md): dataset structure, feature groups, initial data profile
+- [docs/PLAN.md](docs/PLAN.md): phased plan (setup → EDA → validation → baselines → features → models → ensembling → reproducibility → insights)
+
+## Python environment
+
+- Conda env: **`Zindi-Financial-Stress`**
+- Run code with `conda run -n Zindi-Financial-Stress python ...`, or activate it with `conda activate Zindi-Financial-Stress`.
+- Never install packages into the system Python or the conda `base` env.
+- Pin every package added to the env in `requirements.txt`. Ask before adding a new dependency.
+
+## Working style: iterative, user approves decisions
+
+This project runs in small iterations. **The user makes the modelling decisions.** Claude proposes, the user approves, and only then does Claude implement.
+
+**Must be run by the user before implementing:**
+- **EDA:** which analyses to run and in what order, and any conclusions that change the plan
+- **Feature engineering:** every new feature block, and keeping or dropping one
+- **Normalization / scaling / transforms:** log1p, standardisation, clipping or winsorising, encoding of categoricals, outlier handling
+- **Model development:** model choice, validation scheme, hyperparameter search space and budget, class-imbalance handling, ensembling or stacking
+- **Submissions:** what to submit to Zindi, and the final submission selection
+- Any change to the plan in `docs/PLAN.md`
+
+**How to propose:** give a short list of options with a recommendation and the reasoning. Then **stop and wait for approval**. Don't build several options "to compare" unless asked.
+
+**After running something:** report the results as they are (CV mean ± std, the plots, what was and wasn't tested). Point out surprises and possible leakage. Then propose the next step and wait.
+
+Claude may go ahead without asking on: reading data, running sanity checks the user already approved, fixing bugs in approved code, and housekeeping such as `.gitignore` and folder layout already set out in PLAN.md.
+
+## Data visualization rules
+
+Use **matplotlib** only. Don't use seaborn styling or themes (the starter notebook uses seaborn, but we don't). Every chart must show exactly what the data says, with nothing exaggerated.
+
+- **Honest axes:** bar charts start at zero. If a line chart's y-axis doesn't start at zero, state that. No broken or truncated axes that make differences look bigger than they are.
+- **Label everything:** axis labels with units or currency, a title that says what is plotted, and a legend when there is more than one series.
+- **Show the denominator:** give sample sizes (n) for groups. Stress rates are shown with the 15% base rate as a reference line.
+- **Uncertainty:** show confidence intervals or error bars for rates and CV scores where they matter, e.g. per-category stress rates and fold-to-fold variation.
+- **Skewed money data:** use a log scale when needed, and say so on the axis label (e.g. "Total value (log scale)"). Don't silently drop outliers. If the plot is clipped (e.g. at the 99th percentile), state that in the title or a note.
+- **Comparisons:** use the same axis scales across panels that are compared side by side (`sharey=True`). Use the same colour for the same class or group in every figure (e.g. stressed vs. not stressed).
+- **No chart junk:** no 3D, no pie charts, no dual y-axes, no smoothing that hides the raw pattern.
+- **Colour:** use colourblind-safe colours (e.g. matplotlib `tab10` or a carefully chosen two-colour pair).
+- **Conclusions match the chart:** a short written takeaway under each figure. It says only what the chart shows (correlation, not causation) and notes caveats.
+
+## Competition rules that affect the code
+
+- Use only open-source packages. **No AutoML.** No paid services.
+- Use **only the provided data** (`Train.csv`, `Test.csv`). No external data.
+- Submit **raw probabilities**: no thresholding, no rounding.
+- **Reproducibility is mandatory:** one global `SEED`, passed to numpy, random, CV splits and every model. Use deterministic settings and pinned versions. A rerun must give an identical `submission.csv`.
+- No custom or private packages imported by the submission notebook.
+- Select models on local CV (stratified 5-fold × 3 seeds), not on the public leaderboard (30% of test).
+
+## Data facts (see DATA.md for details)
+
+- Data files are currently in the repo root: `Train.csv` (40,000 × 184), `Test.csv` (30,000 × 183), `SampleSubmission.csv`, `data_dictionary.csv`.
+- `ID` identifies a snapshot. There is no customer ID and no date column.
+- Monthly columns are named `m{k}_{channel}_{metric}`, where **m1 is the most recent month and m6 the oldest**.
+- Target rate is 15%. There are no missing values. Money columns are heavily right-skewed and contain many zeros.
+
+## Repo conventions
+
+- Notebooks go in `notebooks/` and are numbered (`01_eda.ipynb`, ...). Reusable code goes in `src/`.
+- Log every experiment (features, model, params, CV mean ± std) to `outputs/experiments.csv`, and every Zindi submission to `submissions/submissions_log.csv`.
+- Update `docs/DATA.md` with new data findings and `docs/PLAN.md` when the user approves a change to the plan.
+- Commit only when the user asks.
