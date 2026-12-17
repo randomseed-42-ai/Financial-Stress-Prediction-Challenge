@@ -24,8 +24,8 @@ The target variable indicates whether a customer experiences liquidity stress in
 | `data_dictionary.csv` | 184 | 4 | `column_name`, `data_type`, `feature_group`, `description` |
 
 - **Unit of observation:** each row is a customer snapshot at an observation date, and `ID` identifies that snapshot.
-- **No customer ID and no date column.** We can't tell whether the same customer appears in several rows, or which date a row was taken. That rules out time-based and customer-grouped CV splits (see section 6).
-- No `ID` appears in both train and test.
+- **No customer ID and no date column, but customers can be reconstructed.** The 8 profile columns (`arpu`, `age`, `gender`, `region`, `smartphone`, `segment`, `earning_pattern`, `x_90_d_activity_rate`) are constant per customer and unique across customers. Grouping by them gives **10,000 customers, each with exactly 4 train rows and 3 test rows**. Every test customer is also in train. See section 5.1.
+- No `ID` appears in both train and test. The snapshot dates are unknown.
 
 ## 3. Target
 
@@ -107,9 +107,64 @@ Column name pattern: `m{k}_{channel}_{metric}`, e.g. `m3_withdraw_total_value` o
   `segment` is the only category with a clear difference in stress rate. The others are close to the 15% base rate, so most of the signal is likely in the behavioural columns.
 - **Train and test look alike** in their category mix (e.g. segment MVC/LVC/HVC is 51/39/9% in both).
 
+## 5.1 Findings from the data overview (`notebooks/00_data_overview.ipynb`)
+
+**Customer structure**
+- 70,000 rows = 10,000 customers × (4 train + 3 test snapshots).
+- A customer's rows sit next to each other, in the same customer order in both files.
+- Snapshots of the same customer don't overlap in time: only 18 of 420,000 monthly balance values repeat within a customer. So one snapshot's m2 is *not* another snapshot's m1, and the snapshots can't be put in order or chained.
+- Labels vary within a customer. Of the 10,000 customers, 5,260 are never stressed in their 4 train snapshots, 3,629 once, 973 twice, 127 three times and 11 in all four.
+
+**Segments are ARPU bands, and amounts scale with segment**
+| Segment | Customers | ARPU range | Median m1 balance |
+|---|---|---|---|
+| LVC | 3,933 | 101 – 4,999 | 1,199 |
+| MVC | 5,133 | 1,002 – 29,990 | 8,522 |
+| HVC | 934 | 30,025 – 299,815 | 85,898 |
+
+Money amounts rise about 10× from each segment to the next. The several peaks in the money histograms are largely these three bands.
+
+**ARPU and segment**
+- Across all customers, `arpu` rises with 6-month transaction value, inflows and balance (rank correlation about 0.74). **Within each segment the correlation is about 0** (between −0.02 and 0.04). ARPU says which tier a customer is in, but not how much they transact within that tier.
+- In the 1,000–5,000 ARPU range where LVC and MVC overlap, MVC customers are about twice as active (median 90-day activity rate 0.60 vs. 0.30).
+- Meaning of ARPU (the provider's revenue per user, or the customer's own revenue) is unresolved; the dictionary wording allows both.
+
+**Smartphone and region:** both have the same split in train and test, since the customers are the same. Neither shows a stress signal on its own: smartphone 15.0% vs. 15.0%; region 14.8–15.5% except Islander at 13.4% (customer-level 95% CI 12.2–14.7%), chi-square p = 0.23 across regions. Their segment and earning-pattern mixes are similar across levels.
+
+**Other profile columns**
+- `age` is close to uniform from 18 to 70.
+- `x_90_d_activity_rate` is centred around 0.5, with spikes at exactly 0 (90 customers) and 1 (161 customers).
+
+**Monthly columns**
+- In a given month, each channel is inactive in 34% (withdraw) to 73% (bank transfer) of snapshots.
+- When a channel is inactive, its volume, value, highest amount and counterparty count are all zero together.
+- The population medians are flat from m6 to m1, so there is no overall trend across the population.
+
+**The transaction columns are internally inconsistent.** Checked over active channel-months:
+| Rule | Broken in |
+|---|---|
+| `highest_amount ≤ total_value` | 0% |
+| `total_value ≤ highest_amount × volume` | 35–50% |
+| `counterparties ≤ volume` | 16–77% (bank transfers worst) |
+
+Counterparty counts are capped (5 agents, 8 companies, 15 merchants, 20 senders/recipients/banks). Highest amounts stop just below round values (≈37.5k, 50k, 75k, 87.5k, 112.5k, 125k, 150k).
+*Our reading:* the data is likely synthetic or perturbed, with each metric generated somewhat independently. Ratio features that assume consistency, such as average ticket size or counterparties per transaction, may not mean what their names suggest.
+
+**Train vs test:** the summary statistics of the monthly columns are very close. The profiles are identical because the customers are the same.
+
 ## 6. What this means for modelling
 
-- **Validation:** use stratified K-fold on the target. There is no date or customer column, so group or time splits aren't possible. Watch the gap between CV and the public leaderboard in case the test set comes from a different period.
+> ⚠️ **The validation and feature points below were written before we found the customer structure (section 5.1). They need a decision; see "Open decisions" below.**
+
+### Open decisions raised by the data overview
+1. **Validation scheme.** Test customers all appear in train, so a random row-level K-fold matches how train and test relate. Its weakness: rows of one customer share identical profile values, so a model can memorise the customer. That is also true in test, so it isn't necessarily leakage. A `GroupKFold` by customer is stricter, but it doesn't match the test setup.
+2. **Customer-level features.** Possible features include each customer's other snapshots, their stress rate in train (target encoding, computed out-of-fold), and their test snapshots. These could be very strong signals. They use only the provided data, but whether they are appropriate, and how to compute them without leaking labels, needs a decision.
+3. **Scaling within segment.** Since amounts scale ~10× by segment, normalise amounts by `arpu`, by the customer's own average, or by segment.
+4. **Trust in ratio features.** Given the inconsistencies, test ratio features empirically rather than assuming their meaning.
+
+### Earlier notes
+
+- ~~**Validation:** use stratified K-fold on the target. There is no date or customer column, so group or time splits aren't possible.~~ *Superseded:* see open decision 1 above. Watch the gap between CV and the public leaderboard either way.
 - **Skew:** apply a `log1p` transform to money columns for linear or neural models. Tree models don't need it.
 - **Zeros matter:** a zero month means no activity, which is itself a signal. Add features such as counts of zero months and inactivity streaks.
 - **Feature engineering on the time dimension** (m1 is the most recent):

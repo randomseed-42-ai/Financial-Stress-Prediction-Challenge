@@ -59,13 +59,14 @@ Use **matplotlib** only. Don't use seaborn styling or themes (the starter notebo
 ## Data facts (see DATA.md for details)
 
 - Data files are currently in the repo root: `Train.csv` (40,000 × 184), `Test.csv` (30,000 × 183), `SampleSubmission.csv`, `data_dictionary.csv`.
-- `ID` identifies a snapshot. There is no customer ID and no date column.
+- `ID` identifies a snapshot. There is no customer ID or date column, but **customers can be reconstructed from the 8 profile columns: 10,000 customers × (4 train + 3 test rows)**. Every test customer is in train. This affects validation and features; see DATA.md section 5.1.
+- Transaction columns are internally inconsistent (likely synthetic). `segment` is an ARPU band, and amounts scale about 10× from one segment to the next.
 - Monthly columns are named `m{k}_{channel}_{metric}`, where **m1 is the most recent month and m6 the oldest**.
 - Target rate is 15%. There are no missing values. Money columns are heavily right-skewed and contain many zeros.
 
 ## Repo conventions
 
 - Notebooks go in `notebooks/` and are numbered (`01_eda.ipynb`, ...). Reusable code goes in `src/`.
-- Log every experiment (features, model, params, CV mean ± std) to `outputs/experiments.csv`, and every Zindi submission to `submissions/submissions_log.csv`.
+- Document every experiment and every Zindi submission in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), which is tracked in git. Record the ID, setup, validation scheme, metrics and observations. A machine-readable `outputs/experiments.csv` (gitignored) can be added with the CV framework.
 - Update `docs/DATA.md` with new data findings and `docs/PLAN.md` when the user approves a change to the plan.
 - Commit only when the user asks.
