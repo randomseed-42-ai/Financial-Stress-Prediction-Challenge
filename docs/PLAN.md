@@ -7,7 +7,7 @@ Background: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) (problem and rules) and [DA
 **Goal:** estimate, for each of the 30,000 test customers, the probability of liquidity stress in the next 30 days. We want the best **private** leaderboard score, using a pipeline that reproduces exactly and passes Zindi's code review.
 
 **Assumptions until confirmed:**
-- **Metric is ROC-AUC.** The starter notebook uses it, and submissions are probabilities. If the metric turns out to be log loss, add a calibration step to phase 6 and drop rank-based blending.
+- **Primary metric: ROC-AUC** (decided 2026-12-18). If Zindi's official metric turns out to be log loss, add a calibration step to phase 6 and drop rank-based blending.
 - **We select models on local CV,** using 5-fold stratified CV repeated over 3 seeds. The public leaderboard is only a sanity check.
 - **Rules that shape everything** (see the rules in PROJECT_CONTEXT): no AutoML, no external data, raw probabilities only, fixed seeds, no custom packages, only free tools.
 - **Tuning:** we tune hyperparameters ourselves, by hand and with Optuna. We assume Optuna counts as an ordinary optimisation library rather than AutoML; confirm on the discussion board.
@@ -59,7 +59,7 @@ Purpose: understand how stress shows up in the data before building features.
 ### Phase 3: Validation framework
 - `StratifiedKFold(n_splits=5, shuffle=True)` repeated over 3 seeds. The fold assignments are fixed and saved so that every model uses the same folds, which keeps blending fair.
 - For every experiment, save its OOF predictions and its fold-averaged test predictions.
-- Log each experiment to `outputs/experiments.csv` with: id, date, feature set, model, params, CV AUC mean ± std, and notes.
+- Document each experiment in `docs/EXPERIMENTS.md`: id, date, feature set, model, params, CV ROC-AUC mean ± std, and notes.
 - Submissions go in a separate log `submissions/submissions_log.csv`: date, file, experiment id, CV, public LB. Use it to check that CV and LB move together.
 
 ### Phase 4: Baselines

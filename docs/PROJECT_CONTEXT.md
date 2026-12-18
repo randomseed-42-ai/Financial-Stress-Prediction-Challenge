@@ -100,7 +100,7 @@ ID_ED91AC7A28,0.73
 ```
 - One row for each of the 30,000 test IDs.
 - `Target` is a **raw probability between 0 and 1**, not a hard 0/1 label. The rules forbid thresholding or rounding it.
-- **Evaluation metric:** not stated in the challenge text above. The starter notebook reports ROC-AUC and the submission asks for probabilities, so we assume a probability-based metric (AUC or log loss). *To be confirmed on the Zindi challenge page.*
+- **Evaluation metric:** not stated in the challenge text above. **We use ROC-AUC as our primary metric** (decided 2026-12-18), as the starter notebook does. *Zindi's official metric is still to be confirmed on the challenge page.*
 
 ## 6. Working approach
 

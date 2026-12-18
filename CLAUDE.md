@@ -56,6 +56,12 @@ Use **matplotlib** only. Don't use seaborn styling or themes (the starter notebo
 - No custom or private packages imported by the submission notebook.
 - Select models on local CV (stratified 5-fold × 3 seeds), not on the public leaderboard (30% of test).
 
+## Evaluation metric
+
+- **Primary metric: ROC-AUC**, decided by the user on 2026-12-18. Choose models on cross-validation ROC-AUC (mean ± std), positive class = stressed (`1`).
+- Don't compare models on accuracy or on precision/recall at a fixed 0.5 threshold.
+- Zindi's official metric is still unconfirmed. If it turns out to be something else, raise it with the user.
+
 ## Data facts (see DATA.md for details)
 
 - Data files are currently in the repo root: `Train.csv` (40,000 × 184), `Test.csv` (30,000 × 183), `SampleSubmission.csv`, `data_dictionary.csv`.

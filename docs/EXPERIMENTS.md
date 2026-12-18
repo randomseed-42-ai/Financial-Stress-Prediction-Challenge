@@ -5,7 +5,9 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 
 **Conventions**
 - **Positive class = stressed** (`liquidity_stress_next_30d = 1`). Scores are for predicting stress.
-- **Primary metric: ROC-AUC.** This is assumed from the starter notebook and not yet confirmed on Zindi. PR-AUC and log loss are recorded as secondary metrics.
+- **Primary metric: ROC-AUC.** Decided on 2026-12-18. Models are chosen on ROC-AUC, reported as the cross-validation mean ± std across folds once the CV framework exists. Zindi's official metric is still to be confirmed; if it differs, we revisit this.
+- Precision and recall at a 0.5 threshold are *not* used to choose models, because they depend on the threshold. Accuracy is not used, since a constant "not stressed" prediction scores 0.85.
+- Secondary metrics (proposed, not yet decided): PR-AUC, log loss, Brier score, calibration, precision/recall in the top 10%/20%, and ROC-AUC per segment.
 - Each entry states its validation setup. Scores are only comparable within the same setup.
 
 ## Summary
