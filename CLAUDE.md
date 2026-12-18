@@ -6,6 +6,25 @@ Read these before starting work:
 - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): problem, competition rules, submission format
 - [docs/DATA.md](docs/DATA.md): dataset structure, feature groups, initial data profile
 - [docs/PLAN.md](docs/PLAN.md): phased plan (setup → EDA → validation → baselines → features → models → ensembling → reproducibility → insights)
+- [docs/FEATURES.md](docs/FEATURES.md): derived feature blocks (definitions, status, evidence) and **pending decisions**
+- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): every experiment and Zindi submission, with CV scores
+
+## Keeping context across sessions
+
+A new chat session starts with no memory of earlier ones, so it knows only what is written in these files. **Write every decision and its context into the `.md` files as soon as it is made**, not at the end of the session. Don't leave a decision or result only in the chat.
+
+| What | Where |
+|---|---|
+| Modelling decision approved by the user (validation, encoding, transforms, model choice, tuning budget, ...) | "Approved modelling decisions" table below, with the date |
+| Derived feature block: definition, status (proposed / approved / tested / kept / dropped), evidence, and keep/drop decision | [docs/FEATURES.md](docs/FEATURES.md) |
+| Experiment or Zindi submission: setup, CV mean ± std, paired Δ, observations | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) |
+| New data finding (EDA result, data quirk, leakage check) | [docs/DATA.md](docs/DATA.md) |
+| Change to the plan, or a phase completed | [docs/PLAN.md](docs/PLAN.md) |
+| Open question or decision waiting on the user, with Claude's recommendation | "Pending decisions" in [docs/FEATURES.md](docs/FEATURES.md) (or the relevant doc). Remove it once decided. |
+
+- Record what was decided, the date, the reason or evidence, and what was rejected.
+- When reporting results, the docs must already show them, so the next session can carry on from the files alone.
+- At the start of a session, read the pending decisions before proposing anything new.
 
 ## Python environment
 
@@ -75,7 +94,7 @@ Each of these was decided by the user. Don't change one without asking.
 
 ## Code layout
 
-- `src/config.py`: paths, `SEED`, `CV_SEEDS`, column names. `src/data.py`: loading, customer ids, category casting. `src/cv.py`: folds and the CV runner.
+- `src/config.py`: paths, `SEED`, `CV_SEEDS`, column names. `src/data.py`: loading, customer ids, category casting. `src/cv.py`: folds and the CV runner. `src/features.py`: derived feature blocks (`BLOCKS`, `add_blocks`), documented in docs/FEATURES.md.
 - Notebooks add the repo root to `sys.path` and import from `src`. Execute them with the `notebooks/` folder as the working directory.
 
 ## Data facts (see DATA.md for details)
@@ -90,5 +109,5 @@ Each of these was decided by the user. Don't change one without asking.
 
 - Notebooks go in `notebooks/` and are numbered (`01_eda.ipynb`, ...). Reusable code goes in `src/`.
 - Document every experiment and every Zindi submission in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md), which is tracked in git. Record the ID, setup, validation scheme, metrics and observations. A machine-readable `outputs/experiments.csv` (gitignored) can be added with the CV framework.
-- Update `docs/DATA.md` with new data findings and `docs/PLAN.md` when the user approves a change to the plan.
+- Update `docs/DATA.md` with new data findings, `docs/FEATURES.md` with feature blocks and their status, and `docs/PLAN.md` when the user approves a change to the plan (see "Keeping context across sessions").
 - Commit only when the user asks.

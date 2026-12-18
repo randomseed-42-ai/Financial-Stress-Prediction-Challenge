@@ -155,6 +155,11 @@ Money amounts rise about 10× from each segment to the next. The several peaks i
 Counterparty counts are capped (5 agents, 8 companies, 15 merchants, 20 senders/recipients/banks). Highest amounts stop just below round values (≈37.5k, 50k, 75k, 87.5k, 112.5k, 125k, 150k).
 *Our reading:* the data is likely synthetic or perturbed, with each metric generated somewhat independently. Ratio features that assume consistency, such as average ticket size or counterparties per transaction, may not mean what their names suggest.
 
+**Recent vs. older months (from E002, `notebooks/03_fe_block1_2.ipynb`)**
+- Per-month cash-flow features point in **opposite directions** for m1–m3 and m4–m6. High outflow/inflow in m1–m3 goes with more stress (AUC about 0.60), but in m4–m6 with slightly less (0.46–0.47). Net flow and runway flip the same way. Inflow carries signal only in m1–m3 (AUC 0.41), not in m4–m6 (0.50).
+- Balance shape over the 6 months is strongly linked to stress. The stress rate rises from about 7% to 27% across deciles of maximum balance drawdown, and from 9% to 24% across deciles of balance CV.
+- Flows and balances don't reconcile: a month's net flow is uncorrelated with that month's balance change (Spearman ≈ 0), and the median balance covers only about 4 days of monthly outflow.
+
 **Train vs test:** the summary statistics of the monthly columns are very close. The profiles are identical because the customers are the same.
 
 ## 6. What this means for modelling

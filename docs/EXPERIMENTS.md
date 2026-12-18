@@ -15,6 +15,9 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 
 | ID | Date | Model | Features | Validation | ROC-AUC | Public LB | Notes |
 |---|---|---|---|---|---|---|---|
+| E002c | 2026-12-18 | LightGBM (as E001) | 221 = raw + B1 + B2 | CV 5×3 | 0.8865 ± 0.0051 (grouped 0.8868) | not submitted | Δ +0.0047 vs E001, 14/15 folds |
+| E002b | 2026-12-18 | LightGBM (as E001) | 192 = raw + B2 (liquidity buffer) | CV 5×3 | 0.8795 ± 0.0062 | – | Δ −0.0023, 5/15 folds: **worse** |
+| E002a | 2026-12-18 | LightGBM (as E001) | 211 = raw + B1 (cash flow) | CV 5×3 | **0.8874 ± 0.0053** | – | **Δ +0.0056, 15/15 folds**: best so far |
 | E001 | 2026-12-18 | LightGBM, default params + early stopping | 182 raw (native categoricals) | CV 5×3 | **0.8818 ± 0.0045** (grouped 0.8823 ± 0.0046) | not submitted | Tree baseline; train AUC 0.990 |
 | E000-CV | 2026-12-18 | Logistic regression (Zindi starter) | 189 (raw + one-hot) | CV 5×3 | 0.7561 ± 0.0075 (grouped 0.7560 ± 0.0067) | not submitted | Starter re-scored on the standard folds |
 | E000 | 2026-12-18 | Logistic regression (Zindi starter) | 189 (raw + one-hot) | Single 80/20 stratified row split, seed 42 | **0.7532** | not submitted | Reference baseline |
@@ -24,6 +27,39 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 | Date | File | Experiment | Local score | Public LB | Notes |
 |---|---|---|---|---|---|
 | – | – | – | – | – | None yet. Ready but not submitted: `submissions/e001_lgbm_baseline.csv` (E001) and `submissions/starter_baseline_lr.csv` (E000) |
+
+---
+
+## E002: Feature blocks 1 (cash-flow health) and 2 (liquidity buffer)
+
+**Purpose:** test the first two approved feature blocks against E001.
+**Notebook:** [notebooks/03_fe_block1_2.ipynb](../notebooks/03_fe_block1_2.ipynb). Definitions are in `src/features.py`. It runs in about 140 s.
+
+**Features**
+- **B1, cash-flow health (29):** inflow (received + deposit + bank transfer) and outflow (withdraw + send + paybill + merchant), using `total_value`.
+  - Per month: inflow, outflow, net flow, outflow/inflow.
+  - Over 6 months: totals, cumulative net flow, outflow/inflow, number of negative-net months.
+- **B2, liquidity buffer (10):** runway (balance ÷ outflow) per month and over 6 months, minimum balance, maximum balance drawdown (m6 → m1), balance CV.
+- Ratios with a zero denominator are NaN.
+
+**Model:** identical to E001 (LightGBM defaults + early stopping), on the same row CV 5×3 folds. The comparison is paired, fold by fold.
+
+**Results**
+| Experiment | Features | ROC-AUC | Δ vs E001 (paired mean ± std) | Folds improved | p (paired t) |
+|---|---|---|---|---|---|
+| E002a raw + B1 | 211 | **0.8874 ± 0.0053** | **+0.0056 ± 0.0022** | **15/15** | < 0.001 |
+| E002b raw + B2 | 192 | 0.8795 ± 0.0062 | −0.0023 ± 0.0039 | 5/15 | 0.037 |
+| E002c raw + B1 + B2 | 221 | 0.8865 ± 0.0051 | +0.0047 ± 0.0026 | 14/15 | < 0.001 |
+
+E002c grouped: 0.8868 ± 0.0047.
+
+**Observations**
+- **B1 is a clear gain. B2 slightly hurts,** even though `bal_max_drawdown` is the strongest single feature (univariate AUC 0.637, versus 0.427 for the best raw feature) and ranks #1 by gain in E002c. The trees can already approximate it from the 6 raw balances, and the runway features mix flows with balances, which don't reconcile (net flow vs. balance change: Spearman ≈ 0).
+- In E002c, the new features take 50% of the total gain (B1 35%, B2 15%). The top ones are `bal_max_drawdown`, then `out_in_ratio_m1/m3/m2`.
+- **The direction flips between recent and older months.** A high outflow/inflow, low net flow or low runway in **m1–m3** goes with *more* stress, while in **m4–m6** the effect is weakly reversed. Inflow matters only in m1–m3. So the signal is a recent change relative to earlier months, which motivates block 3 (trend).
+
+**Decision pending (user):** keep B1 only, or B1 plus `bal_max_drawdown`/`bal_cv`, then go on to block 3.
+**Files:** `submissions/e002c_lgbm_b1_b2.csv` (not submitted). OOF predictions are in `outputs/`.
 
 ---
 
