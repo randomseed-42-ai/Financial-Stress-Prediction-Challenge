@@ -31,6 +31,14 @@ The target variable indicates whether a customer experiences liquidity stress in
 
 `liquidity_stress_next_30d` is binary: 1 means the customer experiences liquidity stress in the 30 days after the observation date, 0 means they don't.
 
+**How "stress" is defined is not published.** The data dictionary says only "1 indicates liquidity stress for that customer snapshot entry". In finance, liquidity stress means not having enough cash to cover the payments due in the short term (cash in + cash held < cash out). Fintechs usually turn this into events such as a balance near zero for several days, failed payments, overdraft or digital-loan use, or missed bills. None of these can be seen in the data. So stress has to be inferred from flow and balance patterns. Our working framework (discussed 2026-12-18) has four drivers:
+1. **Income:** level and regularity.
+2. **Spending vs. income.**
+3. **Buffer:** the balance.
+4. **Direction:** whether things are getting worse recently.
+
+See [FEATURES.md](FEATURES.md).
+
 | Class | Count | Share |
 |---|---|---|
 | 0 | 34,000 | 85% |
@@ -90,7 +98,9 @@ Column name pattern: `m{k}_{channel}_{metric}`, e.g. `m3_withdraw_total_value` o
 ## 5. Initial data profile
 
 - **No missing values** in train or test. The median imputation in the starter notebook does nothing.
-- **No negative values** in the numeric columns we checked.
+- **No negative values** in any of the 174 monthly columns, train or test (checked 2026-12-18; the minimum is 0). Every channel is a gross one-way amount. Negative values appear only in derived features such as `net_flow`.
+- **The balance is never zero:** the minimum `daily_avg_bal` is 97.33 (train) and 137.00 (test). There's no visible overdraft. "Balance hit zero" can't be a signal, because only the monthly average is given.
+- **There are no liability or obligation columns:** no payables, loans, overdrafts, credit limits or due dates. Every behavioural column is money already moved (like a cash-flow statement plus a cash balance). `paybill` records bills **paid**, not bills owed. It could stand in for recurring obligations (proposal only, not approved).
 - **No duplicate feature rows** in train.
 - **Heavy right skew** in money columns. In month 1, `received_total_value` has a median of 3,178 but a maximum of 5.5M, and `withdraw_total_value` has a median of 6,082 but a maximum of 10.2M.
 - **Many zeros:** in month 1, 40.6% of customers received nothing, 34.2% withdrew nothing, and 52.7% made no paybill payment.
@@ -161,6 +171,27 @@ Counterparty counts are capped (5 agents, 8 companies, 15 merchants, 20 senders/
 - Flows and balances don't reconcile: a month's net flow is uncorrelated with that month's balance change (Spearman ≈ 0), and the median balance covers only about 4 days of monthly outflow.
 
 **Train vs test:** the summary statistics of the monthly columns are very close. The profiles are identical because the customers are the same.
+
+## 5.2 Channel-by-channel review (started 2026-12-18)
+
+One channel at a time: what it is financially, how it behaves, and how it fits into the derived features. All numbers are from train.
+
+**`paybill`: customer pays out, to a registered business or organisation.**
+- **What it usually covers:** utilities, TV, school fees, government and loan repayments. That's our reading; the dictionary only says "paybill payments … unique paybill companies".
+- **Activity:** active in about 47% of rows each month. Over 6 months, 5.2% of rows are never active and 3.7% are active in all 6.
+- **Size when active (m1):** median 14,210 and 5 transactions. Median by segment: LVC 1,059, MVC 16,853, HVC 287,603.
+- **`paybill_companies` is spread evenly** over 1–8 when active (12.2–12.8% each), another sign the data is synthetic.
+- **Share of 6-month outflow:** median 9.8%, mean 12%. For comparison: withdraw 45%, mm_send 34%, merchantpay 5%. So block 1's outflow and outflow/inflow ratio are driven mostly by withdraw and mm_send.
+- **Signal is weak:** single-column AUC is 0.502–0.511 in m1–m3 and 0.475–0.488 in m4–m6, the same direction flip seen elsewhere. Stress rate is 15.5% when active vs. 14.5% when not (m1).
+- **Paybill-specific signals** (exploratory, single-column AUC; a random feature gives 0.493–0.508):
+  - **New bills are the strongest signal.** Rows that paid bills in m1–m3 but **not at all in m4–m6** have a stress rate of **22.0%** (n=5,263). Rows that paid only in m4–m6 have 12.8% (n=5,345). Rows active in both have 13.9%, and rows never active 16.9%.
+  - **"Stopped paying bills" is not a distress signal.** Rows that paid in at least 2 of m4–m6 but nothing in m1 have 13.3% stress, vs. 15.5% for the rest.
+  - **Trend** (recent − older) / (recent + older): AUC 0.549. Almost all of it comes from the "only recent" group; the other buckets are 12.9–14.2%. Within segment: LVC 0.571, MVC 0.535, HVC 0.493.
+  - **Burden** = paybill ÷ inflow over 6 months: AUC 0.541. Within segment 0.539–0.563, so it isn't driven by segment.
+  - **Smaller signals:** change in the number of billers (recent − older), AUC 0.533. Balance ÷ typical paybill, AUC 0.466 (lower coverage goes with more stress).
+  - **No signal:** months active, paybill share of outflow, average number of billers (0.48–0.49).
+  - **Reading (correlation only):** stress goes with **taking on new or larger obligations recently**, not with skipping bills. This fits new loan repayments or new commitments, but we can't see what the bills are.
+  - **Untested:** whether the tree can already build these from the 24 raw paybill columns.
 
 ## 6. What this means for modelling
 

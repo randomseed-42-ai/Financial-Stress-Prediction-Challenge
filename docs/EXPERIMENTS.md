@@ -15,6 +15,7 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 
 | ID | Date | Model | Features | Validation | ROC-AUC | Public LB | Notes |
 |---|---|---|---|---|---|---|---|
+| E003 | 2026-12-18 | XGBoost defaults (depth 6), lr 0.1 + early stopping | 221 = raw + B1 + B2 | CV 5×3 | 0.8814 ± 0.0052 (grouped 0.8809) | not submitted | −0.0051 vs LightGBM E002c, **0/15 folds better**; train AUC 0.997 |
 | E002c | 2026-12-18 | LightGBM (as E001) | 221 = raw + B1 + B2 | CV 5×3 | 0.8865 ± 0.0051 (grouped 0.8868) | not submitted | Δ +0.0047 vs E001, 14/15 folds |
 | E002b | 2026-12-18 | LightGBM (as E001) | 192 = raw + B2 (liquidity buffer) | CV 5×3 | 0.8795 ± 0.0062 | – | Δ −0.0023, 5/15 folds: **worse** |
 | E002a | 2026-12-18 | LightGBM (as E001) | 211 = raw + B1 (cash flow) | CV 5×3 | **0.8874 ± 0.0053** | – | **Δ +0.0056, 15/15 folds**: best so far |
@@ -26,7 +27,46 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 
 | Date | File | Experiment | Local score | Public LB | Notes |
 |---|---|---|---|---|---|
-| – | – | – | – | – | None yet. Ready but not submitted: `submissions/e001_lgbm_baseline.csv` (E001) and `submissions/starter_baseline_lr.csv` (E000) |
+| – | – | – | – | – | None yet. Ready but not submitted: `submissions/e001_lgbm_baseline.csv` (E001), `submissions/e002c_lgbm_b1_b2.csv` (E002c), `submissions/e003_xgb_b1_b2.csv` (E003) and `submissions/starter_baseline_lr.csv` (E000) |
+
+---
+
+## E003: XGBoost on raw + B1 + B2
+
+**Purpose:** compare XGBoost with LightGBM on the same features, at the user's request (2026-12-18).
+**Notebook:** [notebooks/04_xgb_b1_b2.ipynb](../notebooks/04_xgb_b1_b2.ipynb). It runs in about 170 s.
+
+**Model:** XGBoost 3.4.2 with library defaults:
+- `max_depth=6`, `min_child_weight=1`, no subsampling
+- `learning_rate=0.1` (as LightGBM; XGBoost's own default is 0.3)
+- `tree_method="hist"`, `n_estimators=2000`, early stopping after 100 rounds on the validation-fold AUC
+- native categoricals and NaN handling
+- `random_state` = CV seed, `n_jobs=4`
+
+A rerun gives identical predictions. The validation folds are the same row CV 5×3 as E001 and E002, so the comparison is paired.
+
+**Results**
+| Comparison | ROC-AUC | E003 − other (paired mean ± std) | Folds E003 better | p (paired t) |
+|---|---|---|---|---|
+| E003 XGBoost raw + B1 + B2 | 0.8814 ± 0.0052 | – | – | – |
+| vs E002c LightGBM raw + B1 + B2 | 0.8865 ± 0.0051 | −0.0051 ± 0.0018 | **0/15** | < 0.001 |
+| vs E001 LightGBM raw | 0.8818 ± 0.0045 | −0.0004 ± 0.0029 | 7/15 | 0.59 |
+
+E003 grouped: 0.8809 ± 0.0048.
+
+**Observations**
+- **With default settings, XGBoost is clearly below LightGBM on the same features**, and level with LightGBM on raw features only.
+- **XGBoost overfits more:** train AUC 0.997 vs. 0.988, and 282 trees vs. 183. Depth-6 trees with `min_child_weight=1` aren't tuned. **Tuning wasn't tested** and could change the ranking.
+- **Same feature reliance as LightGBM:** the top 4 are `bal_max_drawdown` and `out_in_ratio_m1/m3/m2`. Gain shares: B1 32.6%, B2 14.8%, raw 52.6% (LightGBM: 35.4 / 15.0 / 49.6).
+- **The predictions differ somewhat from LightGBM's:** out-of-fold Pearson 0.93–0.94. A simple average of the two scored about +0.001 to +0.002 above LightGBM on pooled out-of-fold predictions. This is an illustration only: ensembling isn't decided or validated.
+- **Prediction scale varies across folds:** XGBoost's pooled out-of-fold AUC (0.874–0.882) is below its per-fold mean, especially for seed 44.
+
+**Decision pending (user):** how to treat XGBoost:
+- **(a)** keep LightGBM as the main model and park XGBoost (Claude's recommendation for now), or
+- **(b)** tune XGBoost later in the tuning phase, or
+- **(c)** keep XGBoost as an ensemble candidate.
+
+**Files:** `submissions/e003_xgb_b1_b2.csv` (not submitted). OOF predictions and fold scores are in `outputs/e003_*`.
 
 ---
 

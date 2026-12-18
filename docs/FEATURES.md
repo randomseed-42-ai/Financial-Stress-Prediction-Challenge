@@ -72,3 +72,11 @@ The list of every derived feature block: its definition, its status, and the evi
    - keep B1 plus `bal_max_drawdown` and `bal_cv` from B2 (untested).
 2. **Next block:** B3 trend features (Claude's recommendation).
 3. **Optional:** an ablation inside B1, to see which features carry the gain.
+4. **Proposed ideas, not approved:**
+   - **4-group flow split:** outside income (`received` + `transfer_from_bank`), own deposits (`deposit`), spending (`paybill` + `merchantpay` + `mm_send`), cash-out (`withdraw`).
+   - **"Obligations" features from `paybill`** (exploratory evidence in DATA.md 5.2):
+     - `paybill_new_recent`: paid in m1–m3, none in m4–m6. Stress 22.0% vs. 13.9% for steady payers.
+     - `paybill_trend`: (recent − older) / (recent + older), AUC 0.549.
+     - `paybill_burden_6m`: paybill ÷ inflow, AUC 0.541.
+     - `paybill_companies_trend`: AUC 0.533.
+     - **Dropped idea:** "stopped paying" showed no distress signal.
