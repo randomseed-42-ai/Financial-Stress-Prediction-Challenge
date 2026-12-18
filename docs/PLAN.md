@@ -57,7 +57,7 @@ Purpose: understand how stress shows up in the data before building features.
 7. **Train/test shift (adversarial validation):** train a classifier to tell train rows from test rows. AUC ≈ 0.5 means CV can be trusted; a higher AUC means checking which features drift.
 
 ### Phase 3: Validation framework
-- `StratifiedKFold(n_splits=5, shuffle=True)` repeated over 3 seeds. The fold assignments are fixed and saved so that every model uses the same folds, which keeps blending fair.
+- **Decided 2026-12-18; implemented in `src/cv.py`.** `StratifiedKFold(n_splits=5, shuffle=True)` repeated over seeds 42/43/44 at the row level, plus `StratifiedGroupKFold` by customer as a check. Folds keep the natural ~15% stress rate, with no rebalancing. Folds are generated deterministically from the seeds, so every model uses the same folds and blending stays fair.
 - For every experiment, save its OOF predictions and its fold-averaged test predictions.
 - Document each experiment in `docs/EXPERIMENTS.md`: id, date, feature set, model, params, CV ROC-AUC mean ± std, and notes.
 - Submissions go in a separate log `submissions/submissions_log.csv`: date, file, experiment id, CV, public LB. Use it to check that CV and LB move together.

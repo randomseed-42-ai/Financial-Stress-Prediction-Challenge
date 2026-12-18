@@ -128,6 +128,11 @@ Money amounts rise about 10× from each segment to the next. The several peaks i
 - Across all customers, `arpu` rises with 6-month transaction value, inflows and balance (rank correlation about 0.74). **Within each segment the correlation is about 0** (between −0.02 and 0.04). ARPU says which tier a customer is in, but not how much they transact within that tier.
 - In the 1,000–5,000 ARPU range where LVC and MVC overlap, MVC customers are about twice as active (median 90-day activity rate 0.60 vs. 0.30).
 - Meaning of ARPU (the provider's revenue per user, or the customer's own revenue) is unresolved; the dictionary wording allows both.
+- **ARPU EDA** ([notebooks/01_eda_arpu.ipynb](../notebooks/01_eda_arpu.ipynb)):
+  - Skew is 3.55. Within each segment, ARPU is **uniform** on the band (KS p = 0.76 / 0.78 / 0.89), which points to synthetic data.
+  - There are no erroneous values. The raw-scale IQR "outliers" are 869 HVC customers.
+  - The link to stress is U-shaped by segment: LVC deciles 15–18%, MVC about 12.6–13%, top decile 18.6%. The AUC of ARPU alone is 0.482, and within each segment 0.49–0.50. All of its signal comes from segment.
+  - Box-Cox λ = −0.04, so the best power transform is about a log.
 
 **Smartphone and region:** both have the same split in train and test, since the customers are the same. Neither shows a stress signal on its own: smartphone 15.0% vs. 15.0%; region 14.8–15.5% except Islander at 13.4% (customer-level 95% CI 12.2–14.7%), chi-square p = 0.23 across regions. Their segment and earning-pattern mixes are similar across levels.
 
@@ -157,7 +162,7 @@ Counterparty counts are capped (5 agents, 8 companies, 15 merchants, 20 senders/
 > ⚠️ **The validation and feature points below were written before we found the customer structure (section 5.1). They need a decision; see "Open decisions" below.**
 
 ### Open decisions raised by the data overview
-1. **Validation scheme.** Test customers all appear in train, so a random row-level K-fold matches how train and test relate. Its weakness: rows of one customer share identical profile values, so a model can memorise the customer. That is also true in test, so it isn't necessarily leakage. A `GroupKFold` by customer is stricter, but it doesn't match the test setup.
+1. ~~**Validation scheme.**~~ **Decided 2026-12-18:** row-level `StratifiedKFold` 5 × 3 seeds as the main scheme, with `StratifiedGroupKFold` by customer as a check. In E001 both gave the same AUC (0.8818 vs. 0.8823), so the model doesn't rely on recognising customers. See EXPERIMENTS.md.
 2. **Customer-level features.** Possible features include each customer's other snapshots, their stress rate in train (target encoding, computed out-of-fold), and their test snapshots. These could be very strong signals. They use only the provided data, but whether they are appropriate, and how to compute them without leaking labels, needs a decision.
 3. **Scaling within segment.** Since amounts scale ~10× by segment, normalise amounts by `arpu`, by the customer's own average, or by segment.
 4. **Trust in ratio features.** Given the inconsistencies, test ratio features empirically rather than assuming their meaning.

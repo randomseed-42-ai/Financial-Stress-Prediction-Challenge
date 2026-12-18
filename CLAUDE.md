@@ -54,13 +54,29 @@ Use **matplotlib** only. Don't use seaborn styling or themes (the starter notebo
 - Submit **raw probabilities**: no thresholding, no rounding.
 - **Reproducibility is mandatory:** one global `SEED`, passed to numpy, random, CV splits and every model. Use deterministic settings and pinned versions. A rerun must give an identical `submission.csv`.
 - No custom or private packages imported by the submission notebook.
-- Select models on local CV (stratified 5-fold × 3 seeds), not on the public leaderboard (30% of test).
+- Select models on local CV, not on the public leaderboard (30% of test).
 
 ## Evaluation metric
 
 - **Primary metric: ROC-AUC**, decided by the user on 2026-12-18. Choose models on cross-validation ROC-AUC (mean ± std), positive class = stressed (`1`).
 - Don't compare models on accuracy or on precision/recall at a fixed 0.5 threshold.
 - Zindi's official metric is still unconfirmed. If it turns out to be something else, raise it with the user.
+
+## Approved modelling decisions
+
+Each of these was decided by the user. Don't change one without asking.
+
+| Date | Decision |
+|---|---|
+| 2026-12-18 | **Validation:** row-level `StratifiedKFold` 5 folds × seeds 42/43/44 (main), plus `StratifiedGroupKFold` by customer (check). Use `src/cv.py` (`make_folds`, `run_cv`). Folds keep the natural ~15% stress rate; **no rebalancing** (no SMOTE or undersampling). |
+| 2026-12-18 | **Categoricals for tree models:** native categorical handling (`src/data.to_category`, fixed levels; `segment` ordered LVC, MVC, HVC). Label encoding is the fallback. One-hot only for linear models. |
+| 2026-12-18 | **Transforms for tree models:** none. `arpu` and money columns stay raw, with no clipping or winsorising. `log1p` only if a linear model or NN is added. |
+| 2026-12-18 | **Primary metric:** ROC-AUC (see above). |
+
+## Code layout
+
+- `src/config.py`: paths, `SEED`, `CV_SEEDS`, column names. `src/data.py`: loading, customer ids, category casting. `src/cv.py`: folds and the CV runner.
+- Notebooks add the repo root to `sys.path` and import from `src`. Execute them with the `notebooks/` folder as the working directory.
 
 ## Data facts (see DATA.md for details)
 
