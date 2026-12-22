@@ -193,6 +193,76 @@ One channel at a time: what it is financially, how it behaves, and how it fits i
   - **Reading (correlation only):** stress goes with **taking on new or larger obligations recently**, not with skipping bills. This fits new loan repayments or new commitments, but we can't see what the bills are.
   - **Untested:** whether the tree can already build these from the 24 raw paybill columns.
 
+## 5.3 Finance and accounting feature screen (2026-12-18, single-feature only)
+
+About 46 candidate features and 10 threshold flags were screened against the target, with no model. All use `total_value` and the balance. "Recent" = m1–m3, "older" = m4–m6, and trend(x) = (recent − older) / (recent + older).
+
+- **Recent-vs-older trend features are by far the strongest signals found so far.** Strength |AUC − 0.5| is 0.20–0.23, vs. 0.137 for the previous best (`bal_max_drawdown`):
+  - `bal_trend` 0.274
+  - `out_in_ratio_change` 0.724
+  - `inflow_trend` 0.277
+  - `out_in_ratio_rec3` 0.711
+  - `bal_slope_norm` 0.298
+  - **Reading:** stress goes with income falling, spending rising relative to income, and the balance falling in the recent 3 months compared with the 3 before.
+- **Strongest in LVC, weaker in HVC:**
+  - `out_in_ratio_change`: LVC 0.766, MVC 0.712, HVC 0.614.
+  - `bal_max_drawdown` is the exception, strongest in HVC (0.722).
+- **Other useful signals:**
+  - cash-out ÷ inflow (m1–3): 0.673
+  - deficit months in m1–3: 0.656
+  - P2P sends ÷ inflow (m1–3): 0.641
+  - consecutive deficit months ending at m1: 0.627
+  - paybill ÷ inflow (m1–3): 0.612
+  - zero-inflow months in m1–3: 0.610
+  - inflow CV: 0.588
+- **No signal** (|AUC − 0.5| < 0.03):
+  - income source mix (external, bank or P2P share, concentration)
+  - outflow mix (shares by channel)
+  - outflow CV
+  - balance-decline streak
+  - change in number of active channels
+- **Threshold flags** (thresholds set in advance from finance practice, not tuned to the target):
+
+| Flag | Rows flagged | Stress if flagged | Stress if not | Lift |
+|---|---|---|---|---|
+| F1 dissaving: outflow > inflow (m1–3) | 49.9% | 22.1% | 8.0% | 1.5 |
+| F2 persistent deficit: ≥ 2 of m1–3 negative | 51.2% | 20.8% | 8.9% | 1.4 |
+| F3 income shock: inflow m1–3 < 70% of m4–6 | 32.6% | 28.6% | 8.4% | 1.9 |
+| F4 expense surge: outflow m1–3 > 130% of m4–6 | 34.5% | 19.2% | 12.8% | 1.3 |
+| F5 balance erosion: bal m1 < 70% of mean m4–6 | 34.4% | 23.9% | 10.3% | 1.6 |
+| F6 balance at its 6-month low in m1 | 16.8% | 20.5% | 13.9% | 1.4 |
+| F7 debt service: paybill > 40% of inflow (m1–3) | 9.4% | 37.7% | 12.6% | 2.5 |
+| F8 new obligations: paybill in m1–3, none in m4–6 | 13.2% | 22.0% | 13.9% | 1.5 |
+| F9 hand-to-mouth: cash-out > 90% of inflow (m1–3) | 22.4% | 30.1% | 10.6% | 2.0 |
+| F10 income gap: a zero-inflow month in m1–3 | 33.7% | 22.0% | 11.5% | 1.5 |
+
+- **Red-flag count (0–10):** AUC 0.748; within segment LVC 0.792, MVC 0.731, HVC 0.673. Stress rate by count:
+
+| Flags | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Stress rate | 2.8% | 6.4% | 8.4% | 11.1% | 14.2% | 23.6% | 35.3% | 48.9% | 63.7% | 72.9% | 77.8% |
+| n | 4,850 | 6,481 | 7,011 | 6,265 | 5,628 | 4,478 | 2,966 | 1,540 | 630 | 133 | 18 |
+
+- **Caveat:** these are single-feature correlations. Whether the model gains depends on how much LightGBM already builds from the raw monthly columns (as with `bal_max_drawdown`, which was strong alone but gave no model gain).
+
+## 5.4 Which time window carries the signal (from E005, 2026-12-18)
+
+Single-feature strength |AUC − 0.5| by comparison window:
+
+| Window | Inflow | Balance | Outflow |
+|---|---|---|---|
+| m1 vs m2 | 0.001 | 0.001 | 0.003 |
+| slope m3→m1 | 0.001 | 0.000 | 0.003 |
+| m1 vs mean(m2–6) | 0.113 | 0.111 | 0.035 |
+| mean(m1–2) vs mean(m3–6) | 0.174 | 0.172 | 0.058 |
+| **m1–3 vs m4–6** | **0.223** | **0.226** | **0.081** |
+| 6-month slope | 0.198 | 0.202 | 0.072 |
+
+**Reading:**
+- Months **within** each 3-month half look interchangeable.
+- Stress is linked to a **shift in level between m4–6 and m1–3**, not to month-to-month movement.
+- This is consistent with a synthetic generator that changes the last 3 months of stressed customers. That's an inference, not confirmed.
+
 ## 6. What this means for modelling
 
 > ⚠️ **The validation and feature points below were written before we found the customer structure (section 5.1). They need a decision; see "Open decisions" below.**

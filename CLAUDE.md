@@ -91,6 +91,8 @@ Each of these was decided by the user. Don't change one without asking.
 | 2026-12-18 | **Categoricals for tree models:** native categorical handling (`src/data.to_category`, fixed levels; `segment` ordered LVC, MVC, HVC). Label encoding is the fallback. One-hot only for linear models. |
 | 2026-12-18 | **Transforms for tree models:** none. `arpu` and money columns stay raw, with no clipping or winsorising. `log1p` only if a linear model or NN is added. |
 | 2026-12-18 | **Primary metric:** ROC-AUC (see above). |
+| 2026-12-18 | **Main model: LightGBM.** All feature work is tested on LightGBM (E001 settings). XGBoost (E003: 0.8814 vs. 0.8865, defaults) is parked; reconsider it in tuning and as an ensemble candidate. |
+| 2026-12-18 | **Target set by the user: CV ROC-AUC > 0.95.** Progress is tracked in the summary table of docs/EXPERIMENTS.md; the current best is in docs/FEATURES.md ("Current feature set"). Features are framed in finance and accounting terms. |
 
 ## Code layout
 

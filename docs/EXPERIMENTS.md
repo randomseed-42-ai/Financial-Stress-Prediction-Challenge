@@ -15,6 +15,13 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 
 | ID | Date | Model | Features | Validation | ROC-AUC | Public LB | Notes |
 |---|---|---|---|---|---|---|---|
+| E006 | 2026-12-18 | **LightGBM tuned** (Optuna, 60 trials): lr 0.0234, 11 leaves, min_child_samples 14 | 239 = kept set (raw + B1 + B3 + B4 + B5) | CV 5×3 | **0.9159 ± 0.0043** (grouped 0.9157) | not submitted | **Best so far.** +0.0026 vs E004b, 15/15 folds; +0.0024 on the seeds not used for tuning |
+| E005c | 2026-12-18 | LightGBM (as E001) | 291 = kept set + B7a + B7b + B7c | CV 5×3 | 0.9140 ± 0.0045 (grouped 0.9135) | not submitted | +0.0007 vs E004b, 9/15 folds: inside noise |
+| E005b | 2026-12-18 | LightGBM (as E001) | 275 = kept set + B7a + B7b | CV 5×3 | 0.9138 ± 0.0044 | – | +0.0006 vs E004b, 13/15 folds (p = 0.012): tiny |
+| E005a | 2026-12-18 | LightGBM (as E001) | 256 = kept set + B7a (windows) | CV 5×3 | 0.9133 ± 0.0039 | – | +0.0001, 7/15 folds: no gain |
+| E004c | 2026-12-18 | LightGBM (as E001) | 250 = raw + B1 + B3 + B4 + B5 + B6 | CV 5×3 | 0.9132 ± 0.0042 | – | B6 red flags add nothing: −0.0001 vs E004b, 7/15 folds |
+| E004b | 2026-12-18 | LightGBM (as E001) | 239 = raw + B1 + B3 + B4 + B5 | CV 5×3 | **0.9132 ± 0.0042** (grouped 0.9134) | not submitted | **Best so far.** +0.0258 vs E002a, 15/15 folds; train AUC 0.955, about 62 trees |
+| E004a | 2026-12-18 | LightGBM (as E001) | 227 = raw + B1 + B3 (trend) | CV 5×3 | 0.9104 ± 0.0044 | – | **+0.0230 vs E002a, 15/15 folds** |
 | E003 | 2026-12-18 | XGBoost defaults (depth 6), lr 0.1 + early stopping | 221 = raw + B1 + B2 | CV 5×3 | 0.8814 ± 0.0052 (grouped 0.8809) | not submitted | −0.0051 vs LightGBM E002c, **0/15 folds better**; train AUC 0.997 |
 | E002c | 2026-12-18 | LightGBM (as E001) | 221 = raw + B1 + B2 | CV 5×3 | 0.8865 ± 0.0051 (grouped 0.8868) | not submitted | Δ +0.0047 vs E001, 14/15 folds |
 | E002b | 2026-12-18 | LightGBM (as E001) | 192 = raw + B2 (liquidity buffer) | CV 5×3 | 0.8795 ± 0.0062 | – | Δ −0.0023, 5/15 folds: **worse** |
@@ -27,7 +34,112 @@ Background: [PLAN.md](PLAN.md) · [DATA.md](DATA.md) · [PROJECT_CONTEXT.md](PRO
 
 | Date | File | Experiment | Local score | Public LB | Notes |
 |---|---|---|---|---|---|
-| – | – | – | – | – | None yet. Ready but not submitted: `submissions/e001_lgbm_baseline.csv` (E001), `submissions/e002c_lgbm_b1_b2.csv` (E002c), `submissions/e003_xgb_b1_b2.csv` (E003) and `submissions/starter_baseline_lr.csv` (E000) |
+| – | – | – | – | – | None yet. Ready but not submitted: `submissions/e001_lgbm_baseline.csv` (E001), `submissions/e002c_lgbm_b1_b2.csv` (E002c), `submissions/e003_xgb_b1_b2.csv` (E003), `submissions/e004b_lgbm_b1_to_b5.csv` (E004b), `submissions/e005c_lgbm.csv` (E005c), `submissions/e006_lgbm_tuned.csv` (E006, best) and `submissions/starter_baseline_lr.csv` (E000) |
+
+---
+
+## E006: LightGBM tuning with Optuna
+
+**Purpose:** tune LightGBM on the kept feature set (239 features). Approved 2026-12-18.
+**Notebook:** [notebooks/07_tune_lgbm_optuna.ipynb](../notebooks/07_tune_lgbm_optuna.ipynb).
+- The search takes about 31 minutes. The study is stored in `outputs/optuna/e006_lgbm.db` (gitignored).
+- A re-run reloads the study and takes about 2 minutes. Without the database it repeats the same seeded search.
+
+**Setup**
+- **Search space:** `learning_rate` 0.01–0.1 (log), `num_leaves` 7–127 (log), `min_child_samples` 10–300 (log), `feature_fraction` 0.3–1.0, `bagging_fraction` 0.5–1.0 (`bagging_freq` 1), `lambda_l1`/`lambda_l2` 0.001–10 (log).
+- **Search:** TPE sampler `seed=42`, run sequentially, 60 trials, median pruner (none pruned). Trial 0 is the default setup.
+- **Scoring:** each trial = mean AUC over the 5 folds of seed 42. The best setting is confirmed on all 15 folds, paired with E004b.
+- **Fixed:** `n_estimators` 5000, **early stopping after 200 rounds** (was 100), deterministic, `n_jobs` 4.
+
+**Best parameters (trial 57):** `learning_rate` 0.02337, `num_leaves` 11, `min_child_samples` 14, `feature_fraction` 0.8479, `bagging_fraction` 0.9872, `lambda_l1` 0.27411, `lambda_l2` 1.66538.
+
+**Results**
+| Folds | E004b (defaults) | E006 (tuned) | Δ (paired mean ± std) | Folds improved |
+|---|---|---|---|---|
+| All 15 | 0.9132 | **0.9159 ± 0.0043** | +0.0026 ± 0.0010 (p < 0.001) | 15/15 |
+| Seed 42 (used for tuning) | 0.9132 | 0.9163 | +0.0031 | 5/5 |
+| Seeds 43 + 44 (not used for tuning) | 0.9132 | 0.9157 | +0.0024 | 10/10 |
+
+- E006 grouped: 0.9157 ± 0.0044.
+- Train AUC 0.944 (E004b 0.955); 663 trees on average (E004b 62).
+
+**Observations**
+- **A flat optimum:** the top 10 trials are within 0.0003 (0.9160–0.9163). The search had settled by about trial 25.
+- **fANOVA importance:** `min_child_samples` 42%, `num_leaves` 35%; the other five parameters 2–7% each.
+- **Best region:** 10–15 leaves, 10–30 rows per leaf, lr 0.02–0.03 (500–760 trees). Large leaf sizes (> 50) or large trees (> 30 leaves) score worse.
+- **About +0.0003 of the gain comes from the longer early-stopping patience** (trial 0: 0.9135 vs. E004b seed 42: 0.9132). The rest comes from the parameters.
+- **Remaining gap to the 0.95 target: 0.034.** More tuning is unlikely to close it.
+
+**Decision pending (user):** adopt the tuned parameters as the new standard model, and the next step.
+**Files:** `submissions/e006_lgbm_tuned.csv` (not submitted). OOF predictions, fold scores and the trials table are in `outputs/e006_*` and `outputs/optuna/`.
+
+---
+
+## E005: Finer trend features (B7)
+
+**Purpose:** test more trend features on top of the kept set, raw + B1 + B3 + B4 + B5 (E004b). Approved 2026-12-18.
+**Notebook:** [notebooks/06_fe_block7_trends.ipynb](../notebooks/06_fe_block7_trends.ipynb). It runs in about 100 s.
+**Features:**
+- **B7a windows (17):** inflow, outflow and balance compared as m1 vs m2, m1 vs mean(m2–6), mean(m1–2) vs mean(m3–6), plus slopes over m3→m1 and over 6 months; changes in burn rate and net flow.
+- **B7b channel trends (19):** value trends for all 7 channels.
+- **B7c activity trends (16):** trends in counts and counterparties.
+
+**Model:** identical to E001–E004, cumulative, paired with E004b. The E004b re-run matched the stored run exactly.
+
+**Results**
+| Experiment | Features | ROC-AUC | Δ vs E004b (paired mean ± std) | Folds better | Step vs previous |
+|---|---|---|---|---|---|
+| E004b kept set | 239 | 0.9132 ± 0.0042 | – | – | – |
+| E005a + B7a | 256 | 0.9133 ± 0.0039 | +0.0001 ± 0.0009 | 7/15 | +0.0001 |
+| E005b + B7a + B7b | 275 | 0.9138 ± 0.0044 | +0.0006 ± 0.0008 | 13/15 (p = 0.012) | +0.0005, 11/15 |
+| E005c + B7a + B7b + B7c | 291 | 0.9140 ± 0.0045 | +0.0007 ± 0.0012 | 9/15 | +0.0001, 6/15 (p = 0.58) |
+
+E005c grouped: 0.9135 ± 0.0043.
+
+**Observations**
+- **The trend features have plateaued.** All gains are inside the ±0.003 noise band.
+- **The signal sits in the 3-vs-3 split.** Single-feature strength |AUC − 0.5| for inflow and balance:
+  - m1 vs m2 and the slope over m3→m1: **≤ 0.003** (none)
+  - m1 vs mean(m2–6): about 0.11
+  - m1–2 vs m3–6: about 0.17
+  - **m1–3 vs m4–6: about 0.22**
+  - So months within each half look interchangeable, and stress goes with a shift in level between the halves. That's consistent with a synthetic generator (an inference, not confirmed). B3 already uses this split.
+- **Gain share (E005c):** B3 67%, raw 11%, B7c 8%, B1 7%, B7b 3%, B5 3%, B7a 2%.
+
+**Decision (user, 2026-12-18):** B7 is dropped. The next step is Optuna tuning of LightGBM (E006).
+**Files:** `submissions/e005c_lgbm.csv` (not submitted). OOF predictions and fold scores are in `outputs/e005*`.
+
+---
+
+## E004: Finance and accounting blocks B3–B6
+
+**Purpose:** test the approved B3 (trend / deterioration), B4 (income quality), B5 (obligations and cash-out) and B6 (red flags) cumulatively on top of the current best, raw + B1 (E002a). B2 is left out.
+**Notebook:** [notebooks/05_fe_block3_6.ipynb](../notebooks/05_fe_block3_6.ipynb). It runs in about 90 s. Definitions are in `src/features.py` and [FEATURES.md](FEATURES.md).
+**Model:** identical to E001 and E002 (LightGBM defaults + early stopping), same row CV 5×3 folds, paired with E002a. The E002a re-run matched the stored run exactly.
+
+**Results**
+| Experiment | Features | ROC-AUC | Δ vs E002a (paired mean ± std) | Folds improved | Train AUC | Trees |
+|---|---|---|---|---|---|---|
+| E002a raw + B1 | 211 | 0.8874 ± 0.0053 | – | – | 0.988 | 180 |
+| E004a + B3 | 227 | 0.9104 ± 0.0044 | +0.0230 ± 0.0038 | 15/15 | 0.960 | 70 |
+| **E004b + B3 + B4 + B5** | **239** | **0.9132 ± 0.0042** | **+0.0258 ± 0.0038** | **15/15** | 0.955 | 62 |
+| E004c + B3 + B4 + B5 + B6 | 250 | 0.9132 ± 0.0042 | +0.0258 ± 0.0039 | 15/15 | 0.955 | 63 |
+
+- **Step by step:**
+  - E004b − E004a = +0.0028 ± 0.0012, 15/15 folds.
+  - E004c − E004b = −0.0001 ± 0.0006, 7/15 folds (p = 0.67).
+- **E004b grouped: 0.9134 ± 0.0043.**
+
+**Observations**
+- **B3 (trend) is the largest gain so far**, about 4× the gain from B1. The signal is a deterioration in m1–3 relative to m4–6: balance, income and burn rate.
+- **B4 + B5 add a small but consistent +0.0028.** B4 alone takes only 0.4% of the gain, so B5 probably carries most of it (not measured separately).
+- **B6 red flags add nothing to the model**, because the trees find the thresholds themselves. The flags are still useful for explanation: stress rate 2.8% at 0 flags vs. 64% at 8.
+- **Gain share (E004c):** B3 63%, raw 16%, B6 9%, B1 7%, B5 4%, B4 0.4%. `bal_trend` alone takes 27%.
+- **Early stopping now ends at about 62 trees** (lr 0.1), and train AUC fell to 0.955 from 0.988. That suggests room for a lower learning rate or regularisation tuning.
+- **Since E001: +0.0314.** 1 − AUC fell from 11.8% to 8.7%. Reaching the 0.95 target needs another 0.037.
+
+**Decision pending (user):** which feature set to keep (Claude recommends E004b = raw + B1 + B3 + B4 + B5, dropping B6 from the model), and the next step towards 0.95.
+**Files:** `submissions/e004b_lgbm_b1_to_b5.csv` (not submitted). OOF predictions and fold scores are in `outputs/e004*`.
 
 ---
 
@@ -61,10 +173,7 @@ E003 grouped: 0.8809 ± 0.0048.
 - **The predictions differ somewhat from LightGBM's:** out-of-fold Pearson 0.93–0.94. A simple average of the two scored about +0.001 to +0.002 above LightGBM on pooled out-of-fold predictions. This is an illustration only: ensembling isn't decided or validated.
 - **Prediction scale varies across folds:** XGBoost's pooled out-of-fold AUC (0.874–0.882) is below its per-fold mean, especially for seed 44.
 
-**Decision pending (user):** how to treat XGBoost:
-- **(a)** keep LightGBM as the main model and park XGBoost (Claude's recommendation for now), or
-- **(b)** tune XGBoost later in the tuning phase, or
-- **(c)** keep XGBoost as an ensemble candidate.
+**Decision (user, 2026-12-18):** stick with LightGBM as the main model. XGBoost is parked until tuning and ensembling.
 
 **Files:** `submissions/e003_xgb_b1_b2.csv` (not submitted). OOF predictions and fold scores are in `outputs/e003_*`.
 
